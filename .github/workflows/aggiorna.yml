@@ -38,7 +38,6 @@ jobs:
             --template-title "Accesso riservato" \
             --template-instructions "Inserisci la password dello studio." \
             --template-button "Entra"
-          mv site_out/index.html site_out/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
