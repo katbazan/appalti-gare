@@ -28,6 +28,20 @@ jobs:
         env:
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
         run: python scripts/fetch_ted.py 45
+      - name: Controllo fonti (ANAC e analisi Make presenti)
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import json, sys
+          g = json.load(open("data/gare.json"))["gare"]
+          anac = sum(1 for x in g if x.get("fonte") == "ANAC")
+          ai = sum(1 for x in g if x.get("ai"))
+          print(f"gare: {len(g)}, ANAC: {anac}, con analisi disciplinare: {ai}")
+          sys.exit(0 if anac else 1)
+          PY
+      - name: Controllo analisi Make
+        continue-on-error: true
+        run: python -c "import json,sys; sys.exit(0 if any(x.get('ai') for x in json.load(open('data/gare.json'))['gare']) else 1)"
       - name: Genera la pagina
         run: python scripts/build.py
       - name: Cifra con password

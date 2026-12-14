@@ -306,6 +306,94 @@ def analisi_make():
     return out
 
 
+ANAC = "https://pubblicitalegale.anticorruzione.it/api/v0/avvisi"
+RX_ANAC = re.compile(r"architett|ingegneria|progettazion|restaur|ristruttur|riqualific|efficientamento|"
+                     r"energetic|fotovoltaic|\bbim\b|building information|recupero|consolidamento|"
+                     r"adeguamento sismico|miglioramento sismico|manutenzione straordinaria", re.I)
+
+
+def cerca_anac(giorni):
+    """Bandi italiani (anche sotto soglia UE) dalla piattaforma ANAC di pubblicità legale."""
+    oggi = date.today()
+    da = (oggi - timedelta(days=giorni)).strftime("%d/%m/%Y")
+    a = oggi.strftime("%d/%m/%Y")
+    out, pagina = [], 0
+    while pagina < 60:
+        url = f"{ANAC}?dataPubblicazioneStart={da}&dataPubblicazioneEnd={a}&page={pagina}&size=100&codiceScheda=2,4"
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=60) as r:
+                dati = json.load(r)
+        except Exception as e:
+            print("ANAC non raggiungibile:", e, file=sys.stderr)
+            break
+        for av in dati.get("content", []):
+            if not av.get("attivo", True) or av.get("oscurato"):
+                continue
+            scad = (av.get("dataScadenza") or "")[:10]
+            if scad and scad < oggi.isoformat():
+                continue
+            tpl = ((av.get("templates") or [{}])[0].get("template") or {})
+            meta = tpl.get("metadata") or {}
+            if meta.get("link_eform_ted"):
+                continue  # gia' su TED
+            sez = {x.get("name", "")[:6]: x for x in tpl.get("sections") or []}
+            ente = ""
+            for sa in ((sez.get("SEZ. A") or {}).get("fields") or {}).get("soggetti_sa") or []:
+                ente = sa.get("denominazione_amministrazione") or ente
+            gen = (sez.get("SEZ. B") or {}).get("fields") or {}
+            lotti = (sez.get("SEZ. C") or {}).get("items") or []
+            if not lotti:
+                continue
+            testo_tot = " ".join([meta.get("descrizione") or ""] + [f"{l.get('cpv','')} {l.get('descrizione','')}" for l in lotti])
+            nature = {l.get("natura_principale", "") for l in lotti}
+            if nature == {"Forniture"} or not RX_ANAC.search(testo_tot):
+                continue
+            out.append({"av": av, "meta": meta, "gen": gen, "lotti": lotti, "ente": ente, "scad": scad})
+        if dati.get("last", True) or pagina + 1 >= dati.get("totalPages", 0):
+            break
+        pagina += 1
+    print(f"ANAC: {len(out)} bandi pertinenti", file=sys.stderr)
+    return out
+
+
+def gara_da_anac(x):
+    av, lotti = x["av"], x["lotti"]
+    titolo = pulisci(x["meta"].get("descrizione") or lotti[0].get("descrizione") or "")
+    serv_arch = any("architett" in (l.get("cpv") or "").lower() or "ingegneria" in (l.get("cpv") or "").lower()
+                    for l in lotti)
+    nature = [l.get("natura_principale", "") for l in lotti]
+    natura = "services" if "Servizi" in nature else ("works" if "Lavori" in nature else "")
+    importo = sum(float(l.get("valore_complessivo_stimato") or 0) for l in lotti) or None
+    doc = x["gen"].get("documenti_di_gara_link") or lotti[0].get("documenti_di_gara_link") or ""
+    luogo = lotti[0].get("luogo_istat") or lotti[0].get("luogo_nuts") or ""
+    criteri = sorted({l.get("criteri_aggiudicazione") for l in lotti if l.get("criteri_aggiudicazione")})
+    d = estrai_xml(b"")
+    d.update({"natura": natura, "importo": importo, "documenti": [doc] if doc else [],
+              "descrizioni": [pulisci(l.get("descrizione") or "") for l in lotti][:5],
+              "criteri": [f"criterio: {c}" for c in criteri], "lotti": len(lotti),
+              "procedura": x["gen"].get("tipo_procedura_aggiudicazione", "")})
+    g = {
+        "id": "ANAC-" + (lotti[0].get("cig") or av.get("idAvviso", "")[:8]),
+        "fonte": "ANAC",
+        "titolo": titolo,
+        "ente": pulisci(x["ente"]),
+        "tipo": "Servizi di architettura e ingegneria" if serv_arch else ("Lavori" if natura == "works" else tipo(titolo)),
+        "temi": temi(titolo + " " + " ".join(l.get("cpv") or "" for l in lotti)),
+        "pubblicazione": (av.get("dataPubblicazione") or "")[:10],
+        "scadenza": x["scad"],
+        "importo": importo,
+        "requisiti": [], "esclusioni": [],
+        "documenti": d["documenti"],
+        "link": f"https://pubblicitalegale.anticorruzione.it/bandi/{av.get('idAvviso', '')}",
+        "pdf": "",
+        "descrizione": " ".join(d["descrizioni"])[:1500] + (f" Luogo: {luogo}." if luogo else ""),
+        "note": f"Procedura: {d['procedura']}." if d["procedura"] else "",
+        "piattaforma": doc,
+    }
+    g["analisi"] = analisi(g, d)
+    return g
+
+
 def primo_cpv(n):
     c = n.get("classification-cpv") or []
     return c[0] if c else ""
@@ -342,6 +430,7 @@ def main():
             "requisiti": dettagli["requisiti"],
             "esclusioni": dettagli["esclusioni"],
             "documenti": dettagli["documenti"],
+            "fonte": "TED",
             "link": f"https://ted.europa.eu/it/notice/-/detail/{num}",
             "pdf": ((n.get("links") or {}).get("pdf") or {}).get("ITA", ""),
             "descrizione": " ".join(dettagli["descrizioni"])[:1500],
@@ -355,6 +444,11 @@ def main():
         if num in ai:
             g["ai"] = ai[num]
         gare.append(g)
+    for x in cerca_anac(GIORNI):
+        try:
+            gare.append(gara_da_anac(x))
+        except Exception as e:
+            print("avviso ANAC scartato:", e, file=sys.stderr)
     gare.sort(key=lambda g: (g["scadenza"] or "9999", g["id"]))
     Path("data").mkdir(exist_ok=True)
     Path("data/gare.json").write_text(

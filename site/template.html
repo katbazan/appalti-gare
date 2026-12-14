@@ -77,7 +77,7 @@
 <section id="gare" class="active">
   <p class="eyebrow">TED · GARE ITALIANE APERTE</p>
   <h2>Ristrutturazione, restauro, efficientamento, BIM</h2>
-  <p class="lead">Bandi in corso sul portale europeo TED, raggruppati per tipo di gara. Per ognuno, il riepilogo indica i requisiti per partecipare e le possibili cause di esclusione.</p>
+  <p class="lead">Bandi in corso sul portale europeo TED e sulla piattaforma nazionale ANAC (anche sotto la soglia europea), raggruppati per tipo di gara. Per ognuno, il riepilogo indica i requisiti per partecipare e le possibili cause di esclusione.</p>
   <div class="note" id="agg"></div>
   <div class="toolbar">
     <input id="q" placeholder="Cerca per titolo o ente…">
@@ -110,7 +110,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button,section").forEach(e => e.classList.remove("active"));
   b.classList.add("active"); $("#"+b.dataset.t).classList.add("active");
 });
-$("#agg").innerHTML = "Ultimo aggiornamento: <b>" + dmy(DATA.aggiornato) + "</b> · " + DATA.gare.length + " bandi. L'analisi è automatica: combina i dati dell'avviso TED con le regole del Codice appalti per un'architetta libera professionista. Le soglie precise (fatturato, servizi analoghi) sono nel disciplinare.";
+$("#agg").innerHTML = "Ultimo aggiornamento: <b>" + dmy(DATA.aggiornato) + "</b> · " + DATA.gare.length + " bandi. L'analisi è automatica: combina i dati dell'avviso (TED o ANAC) con le regole del Codice appalti per un'architetta libera professionista. Le soglie precise (fatturato, servizi analoghi) sono nel disciplinare.";
 [...new Set(DATA.gare.flatMap(g => g.temi))].sort().forEach(t => $("#tema").insertAdjacentHTML("beforeend", `<option>${esc(t)}</option>`));
 
 function card(g) {
@@ -138,18 +138,18 @@ function card(g) {
   const docs = g.documenti.map((u,i) => `<a href="${esc(u)}" target="_blank" rel="noopener">Documenti di gara${g.documenti.length>1?" "+(i+1):""}</a>`).join("");
   const s = saved[g.id] || {};
   return `<div class="card" data-id="${esc(g.id)}">
-    <div class="tags">${g.temi.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}${badge}${AI?'<span class="tag">disciplinare analizzato</span>':""}</div>
+    <div class="tags">${g.temi.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}${badge}<span class="tag">${esc(g.fonte||"TED")}</span>${AI?'<span class="tag">disciplinare analizzato</span>':""}</div>
     <h4>${esc(g.titolo)}</h4>
     <div class="meta"><span>Ente: <b>${esc(g.ente)}</b></span><span>Scadenza: <b>${dmy(g.scadenza)}</b></span><span>Importo: <b>${eur(g.importo)}</b></span></div>
     ${aiBox}
-    <details><summary>${AI ? "Lettura dell'avviso TED" : "Requisiti ed esclusioni (dall'avviso TED)"}</summary>
+    <details><summary>${AI ? "Lettura dell'avviso" : "Requisiti ed esclusioni (dall'avviso)"}</summary>
       <div class="req"><div class="box in"><h5>Per cosa possiamo essere inclusi</h5>${req}</div>
       <div class="box out"><h5>Per cosa possiamo essere esclusi</h5>${exc}</div></div>
       ${A.verifica.length?`<div class="box chk"><h5>Da verificare sul disciplinare</h5>${ver}</div>`:""}
       ${g.descrizione?`<p class="desc"><b>Oggetto:</b> ${esc(g.descrizione)}</p>`:""}
       ${g.note?`<p class="desc"><b>Note dell'ente:</b> ${esc(g.note)}</p>`:""}
       ${g.piattaforma?`<p class="desc"><b>Piattaforma per l'offerta:</b> <a href="${esc(g.piattaforma)}" target="_blank" rel="noopener">${esc(g.piattaforma)}</a></p>`:""}</details>
-    <div class="links"><a href="${esc(g.link)}" target="_blank" rel="noopener">Avviso su TED</a>${g.pdf?`<a href="${esc(g.pdf)}" target="_blank" rel="noopener">PDF</a>`:""}${docs}</div>
+    <div class="links"><a href="${esc(g.link)}" target="_blank" rel="noopener">Avviso su ${g.fonte==="ANAC"?"ANAC":"TED"}</a>${g.pdf?`<a href="${esc(g.pdf)}" target="_blank" rel="noopener">PDF</a>`:""}${docs}</div>
     <div class="stato"><select data-k="stato">${STATI.map(x=>`<option${s.stato===x?" selected":""}>${x}</option>`).join("")}</select>
       <input data-k="nota" placeholder="Nota personale (salvata solo su questo dispositivo)" value="${esc(s.nota||"")}"></div></div>`;
 }
