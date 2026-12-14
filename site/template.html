@@ -54,6 +54,9 @@
   .box.in{background:var(--ok-soft)} .box.in h5{color:var(--ok)}
   .box.out{background:var(--stamp-soft)} .box.out h5{color:var(--stamp)}
   .box.chk{background:#f4f1e8;margin-top:12px} .box.chk h5{color:#7a6a3a}
+  .ai{border:1px solid var(--ok);border-radius:8px;padding:12px;margin:12px 0}
+  .ai-h{font:600 13px var(--mono);text-transform:uppercase;letter-spacing:.04em;display:flex;gap:8px;align-items:center}
+  .badge.ok{background:var(--ok-soft);color:var(--ok)} .badge.chk{background:#f4f1e8;color:#7a6a3a}
   .desc{font-size:13px;line-height:1.5;margin:10px 0 0;color:var(--ink-soft)}
   .box .na{color:var(--ink-soft);font-style:italic}
   .links{margin-top:10px;font-size:13px;display:flex;gap:14px;flex-wrap:wrap}
@@ -120,13 +123,26 @@ function card(g) {
   const req = li(A.pro.map(x=>"✓ "+x).concat(A.contro.map(x=>"⚠ "+x)), "Nessuna indicazione.");
   const exc = li(A.esclusioni, "Cause generali (artt. 94–98 D.Lgs. 36/2023).");
   const ver = li(A.verifica, "");
+  const AI = g.ai;
+  const VAL = {"adatta":"ok","con partner":"soon","non adatta":"nd","da verificare":"chk"};
+  const aiBox = AI ? `<div class="ai">
+      <div class="ai-h">Analisi del disciplinare <span class="badge ${VAL[AI.valutazione]||"chk"}">${esc(AI.valutazione||"da verificare")}</span></div>
+      ${AI.motivo?`<p class="desc">${esc(AI.motivo)}</p>`:""}
+      <div class="req"><div class="box in"><h5>Per cosa possiamo essere inclusi</h5>${li(AI.inclusi,"—")}</div>
+      <div class="box out"><h5>Per cosa possiamo essere esclusi</h5>${li(AI.esclusi,"—")}</div></div>
+      <div class="box chk"><h5>Requisiti del disciplinare</h5>${li(AI.requisiti,"—")}</div>
+      ${AI.scadenze.length?`<div class="box chk"><h5>Scadenze</h5>${li(AI.scadenze,"")}</div>`:""}
+      ${AI.lotti.length?`<p class="desc"><b>Lotti:</b> ${esc(AI.lotti.join(" "))}</p>`:""}
+      ${AI.disciplinare?`<p class="desc"><a href="${esc(AI.disciplinare)}" target="_blank" rel="noopener">Apri il disciplinare letto</a> · analisi automatica del ${dmy(AI.data)}, da ricontrollare prima di partecipare.</p>`:""}
+    </div>` : "";
   const docs = g.documenti.map((u,i) => `<a href="${esc(u)}" target="_blank" rel="noopener">Documenti di gara${g.documenti.length>1?" "+(i+1):""}</a>`).join("");
   const s = saved[g.id] || {};
   return `<div class="card" data-id="${esc(g.id)}">
-    <div class="tags">${g.temi.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}${badge}</div>
+    <div class="tags">${g.temi.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}${badge}${AI?'<span class="tag">disciplinare analizzato</span>':""}</div>
     <h4>${esc(g.titolo)}</h4>
     <div class="meta"><span>Ente: <b>${esc(g.ente)}</b></span><span>Scadenza: <b>${dmy(g.scadenza)}</b></span><span>Importo: <b>${eur(g.importo)}</b></span></div>
-    <details><summary>Requisiti ed esclusioni</summary>
+    ${aiBox}
+    <details><summary>${AI ? "Lettura dell'avviso TED" : "Requisiti ed esclusioni (dall'avviso TED)"}</summary>
       <div class="req"><div class="box in"><h5>Per cosa possiamo essere inclusi</h5>${req}</div>
       <div class="box out"><h5>Per cosa possiamo essere esclusi</h5>${exc}</div></div>
       ${A.verifica.length?`<div class="box chk"><h5>Da verificare sul disciplinare</h5>${ver}</div>`:""}

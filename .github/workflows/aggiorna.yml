@@ -2,7 +2,7 @@ name: Aggiorna gare e pubblica
 
 on:
   schedule:
-    - cron: "17 5 * * *"   # ogni giorno, circa le 6:17 / 7:17 in Italia
+    - cron: "0 6 * * *"   # ogni giorno alle 7:00 in Italia (8:00 con l'ora legale), dopo lo scenario Make delle 6:30
   workflow_dispatch: {}
   push:
     branches: [main]
@@ -25,6 +25,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Scarica le gare da TED
+        env:
+          MAKE_API_TOKEN: ${{ secrets.MAKE_API_TOKEN }}
         run: python scripts/fetch_ted.py 45
       - name: Genera la pagina
         run: python scripts/build.py

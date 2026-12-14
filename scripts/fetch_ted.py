@@ -4,6 +4,7 @@ requisiti, cause di esclusione e documenti di gara dall'XML eForms.
 Scrive data/gare.json. Solo libreria standard."""
 import html
 import json
+import os
 import re
 import sys
 import time
@@ -20,6 +21,9 @@ CPV = {
     "Restauro": ["45454100", "45212350"],
     "Efficientamento energetico": ["45321000", "71314300", "71314000", "45261215", "45331000"],
     "BIM": ["71220000", "71320000", "71355000"],
+    "Progettazione e servizi tecnici": ["71221000", "71222000", "71223000", "71240000", "71241000",
+                                        "71242000", "71245000", "71246000", "71247000", "71248000",
+                                        "71250000", "71251000", "71321000"],
 }
 PAROLE = {
     "Ristrutturazione / riqualificazione": ["ristruttur", "riqualific", "recupero", "adeguamento sismico", "manutenzione straordinaria"],
@@ -265,6 +269,49 @@ def pulisci(s):
     return html.unescape(s or "").strip()
 
 
+MAKE_DS = "https://eu1.make.com/api/v2/data-stores/296707/data"
+
+
+def analisi_make():
+    """Analisi dei disciplinari fatte dallo scenario Make (Gemini). Chiave = numero avviso TED."""
+    token = os.environ.get("MAKE_API_TOKEN", "").strip()
+    if not token:
+        print("MAKE_API_TOKEN assente: salto le analisi dei disciplinari", file=sys.stderr)
+        return {}
+    out, offset = {}, 0
+    while True:
+        req = urllib.request.Request(f"{MAKE_DS}?pg[limit]=100&pg[offset]={offset}",
+                                     headers={"Authorization": f"Token {token}"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                dati = json.load(r)
+        except Exception as e:
+            print("Make non raggiungibile:", e, file=sys.stderr)
+            break
+        recs = dati.get("records", [])
+        for rec in recs:
+            d = rec.get("data") or {}
+            testo_ai = (d.get("analisi") or "").strip()
+            testo_ai = re.sub(r"^```(json)?|```$", "", testo_ai).strip()
+            try:
+                a = json.loads(testo_ai)
+            except ValueError:
+                continue
+            if not isinstance(a, dict):
+                continue
+            for k in ("inclusi", "esclusi", "requisiti", "scadenze", "lotti"):
+                v = a.get(k) or []
+                a[k] = [str(x) for x in v] if isinstance(v, list) else [str(v)]
+            a["disciplinare"] = d.get("titolo", "")
+            a["data"] = d.get("data", "")
+            out[rec.get("key")] = a
+        if len(recs) < 100:
+            break
+        offset += 100
+    print(f"{len(out)} analisi di disciplinari da Make", file=sys.stderr)
+    return out
+
+
 def primo_cpv(n):
     c = n.get("classification-cpv") or []
     return c[0] if c else ""
@@ -272,6 +319,7 @@ def primo_cpv(n):
 
 def main():
     gare = []
+    ai = analisi_make()
     for n in cerca():
         nt = n.get("notice-type", "")
         if not nt.startswith("cn-"):  # solo bandi, non aggiudicazioni/modifiche
@@ -310,6 +358,8 @@ def main():
             g["tipo"] = "Servizi di architettura e ingegneria" if any(
                 c.startswith("71") for c in [primo_cpv(n)]) else "Servizi"
         g["analisi"] = analisi(g, dettagli)
+        if num in ai:
+            g["ai"] = ai[num]
         gare.append(g)
     gare.sort(key=lambda g: (g["scadenza"] or "9999", g["id"]))
     Path("data").mkdir(exist_ok=True)
