@@ -269,45 +269,39 @@ def pulisci(s):
     return html.unescape(s or "").strip()
 
 
-MAKE_DS = "https://eu1.make.com/api/v2/data-stores/296707/data"
-
-
 def analisi_make():
-    """Analisi dei disciplinari fatte dallo scenario Make (Gemini). Chiave = numero avviso TED."""
-    token = os.environ.get("MAKE_API_TOKEN", "").strip()
-    if not token:
-        print("MAKE_API_TOKEN assente: salto le analisi dei disciplinari", file=sys.stderr)
+    """Analisi dei disciplinari fatte dallo scenario Make (Gemini), lette dal webhook
+    privato MAKE_WEBHOOK_URL. Una riga per gara: chiave TAB analisi(base64) TAB pdf(base64) TAB data."""
+    url = os.environ.get("MAKE_WEBHOOK_URL", "").strip()
+    if not url:
+        print("MAKE_WEBHOOK_URL assente: salto le analisi dei disciplinari", file=sys.stderr)
         return {}
-    out, offset = {}, 0
-    while True:
-        req = urllib.request.Request(f"{MAKE_DS}?pg[limit]=100&pg[offset]={offset}",
-                                     headers={"Authorization": f"Token {token}"})
+    import base64
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url), timeout=90) as r:
+            righe = r.read().decode("utf-8").splitlines()
+    except Exception as e:
+        print("Make non raggiungibile:", e, file=sys.stderr)
+        return {}
+    dec = lambda x: base64.b64decode(x).decode("utf-8", "replace") if x else ""
+    out = {}
+    for riga in righe:
+        p = riga.split("\t")
+        if len(p) < 4 or not p[0]:
+            continue
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                dati = json.load(r)
-        except Exception as e:
-            print("Make non raggiungibile:", e, file=sys.stderr)
-            break
-        recs = dati.get("records", [])
-        for rec in recs:
-            d = rec.get("data") or {}
-            testo_ai = (d.get("analisi") or "").strip()
-            testo_ai = re.sub(r"^```(json)?|```$", "", testo_ai).strip()
-            try:
-                a = json.loads(testo_ai)
-            except ValueError:
-                continue
-            if not isinstance(a, dict):
-                continue
-            for k in ("inclusi", "esclusi", "requisiti", "scadenze", "lotti"):
-                v = a.get(k) or []
-                a[k] = [str(x) for x in v] if isinstance(v, list) else [str(v)]
-            a["disciplinare"] = d.get("titolo", "")
-            a["data"] = d.get("data", "")
-            out[rec.get("key")] = a
-        if len(recs) < 100:
-            break
-        offset += 100
+            testo_ai = re.sub(r"^```(json)?|```$", "", dec(p[1]).strip()).strip()
+            a = json.loads(testo_ai)
+        except ValueError:
+            continue
+        if not isinstance(a, dict):
+            continue
+        for k in ("inclusi", "esclusi", "requisiti", "scadenze", "lotti"):
+            v = a.get(k) or []
+            a[k] = [str(x) for x in v] if isinstance(v, list) else [str(v)]
+        a["disciplinare"] = dec(p[2])
+        a["data"] = p[3][:10]
+        out[p[0]] = a
     print(f"{len(out)} analisi di disciplinari da Make", file=sys.stderr)
     return out
 
