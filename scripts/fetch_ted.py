@@ -275,18 +275,24 @@ def analisi_make():
     url = os.environ.get("MAKE_WEBHOOK_URL", "").strip()
     if not url:
         print("MAKE_WEBHOOK_URL assente: salto le analisi dei disciplinari", file=sys.stderr)
-        return {}
+        return {}, []
     import base64
     try:
         with urllib.request.urlopen(urllib.request.Request(url), timeout=90) as r:
             righe = r.read().decode("utf-8").splitlines()
     except Exception as e:
         print("Make non raggiungibile:", e, file=sys.stderr)
-        return {}
+        return {}, []
     dec = lambda x: base64.b64decode(x).decode("utf-8", "replace") if x else ""
-    out = {}
+    out, fornitori = {}, []
     for riga in righe:
         p = riga.split("\t")
+        if p[0] == "#FORNITORI" and len(p) > 1:
+            try:
+                fornitori = leggi_fornitori(json.loads(dec(p[1])))
+            except ValueError as e:
+                print("foglio fornitori non leggibile:", e, file=sys.stderr)
+            continue
         if len(p) < 4 or not p[0]:
             continue
         try:
@@ -302,7 +308,53 @@ def analisi_make():
         a["disciplinare"] = dec(p[2])
         a["data"] = p[3][:10]
         out[p[0]] = a
-    print(f"{len(out)} analisi di disciplinari da Make", file=sys.stderr)
+    print(f"{len(out)} analisi di disciplinari da Make, {len(fornitori)} fornitori", file=sys.stderr)
+    return out, fornitori
+
+
+# colonne del foglio "Database fornitori gare" (riga 1 = intestazioni)
+COL_FORN = {"data ricezione": "data", "azienda": "azienda", "nome referente": "referente",
+            "email": "email", "telefono": "telefono", "tipo di prodotto/servizio": "tipo",
+            "località": "localita", "localita": "localita", "descrizione": "descrizione", "sito": "sito"}
+# indirizzi dello studio (secret opzionale, separati da virgola): non sono fornitori
+MAIL_STUDIO = {m.strip().lower() for m in os.environ.get("MAIL_STUDIO", "").split(",") if m.strip()}
+
+
+def leggi_fornitori(valori):
+    """Righe del foglio -> elenco di fornitori, uniti per azienda (o email)."""
+    if isinstance(valori, dict):
+        valori = valori.get("values") or []
+    if not valori:
+        return []
+    chiavi = [COL_FORN.get(str(h).strip().lower(), "") for h in valori[0]]
+    uniti = {}
+    for r in valori[1:]:
+        f = {}
+        for k, v in zip(chiavi, r):
+            v = str(v or "").strip()
+            if k and v and v not in ("{}", "[]", "null"):
+                f[k] = v
+        email = f.get("email", "").lower()
+        if email in MAIL_STUDIO:
+            f.pop("email")
+            email = ""
+        if not f.get("azienda") and not email:
+            continue
+        chiave = (f.get("azienda") or "").lower() or email
+        if chiave in uniti:
+            g = uniti[chiave]
+            for k, v in f.items():
+                if k == "tipo" and v.lower() not in g.get("tipo", "").lower():
+                    g["tipo"] = (g.get("tipo", "") + ", " + v).strip(", ")
+                elif not g.get(k):
+                    g[k] = v
+        else:
+            uniti[chiave] = f
+    out = sorted(uniti.values(), key=lambda f: (f.get("azienda") or f.get("referente") or "").lower())
+    for f in out:
+        s = f.get("sito", "")
+        if s and not s.startswith("http"):
+            f["sito"] = "https://" + s
     return out
 
 
@@ -401,7 +453,7 @@ def primo_cpv(n):
 
 def main():
     gare = []
-    ai = analisi_make()
+    ai, fornitori = analisi_make()
     for n in cerca():
         nt = n.get("notice-type", "")
         if not nt.startswith("cn-"):  # solo bandi, non aggiudicazioni/modifiche
@@ -452,7 +504,7 @@ def main():
     gare.sort(key=lambda g: (g["scadenza"] or "9999", g["id"]))
     Path("data").mkdir(exist_ok=True)
     Path("data/gare.json").write_text(
-        json.dumps({"aggiornato": date.today().isoformat(), "gare": gare},
+        json.dumps({"aggiornato": date.today().isoformat(), "gare": gare, "fornitori": fornitori},
                    ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{len(gare)} gare scritte")
 

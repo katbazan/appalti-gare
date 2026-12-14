@@ -100,6 +100,16 @@
   .stato select,.stato input{font:13px var(--sans);padding:8px 10px;border:0;border-right:1px solid var(--hair);background:transparent;color:var(--ink);border-radius:0}
   .stato input{flex:1;min-width:180px;border-right:0}
   .empty{border:1px dashed var(--line);padding:40px 24px;text-align:center;color:var(--ink-soft);font:13px var(--mono)}
+  /* fornitori: schede come cartellini di campionario */
+  .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:22px}
+  .fgrid .card{margin:0;display:flex;flex-direction:column}
+  .fgrid .card h4{margin-bottom:2px}
+  .chi{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:10px}
+  .contatti{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--hair);font-size:13.5px}
+  .contatti li{display:grid;grid-template-columns:64px 1fr;border-bottom:1px solid var(--hair);padding:6px 0}
+  .contatti li span{font:500 10px/1.9 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+  .contatti a{word-break:break-all}
+  .fgrid .desc{flex:1}
   footer{max-width:1080px;margin:0 auto;padding:0 20px 30px;font:11px var(--mono);color:var(--ink-soft);letter-spacing:.08em;text-transform:uppercase}
 </style>
 </head>
@@ -129,7 +139,14 @@
 <section id="fornitori">
   <p class="eyebrow">FORNITORI E PARTNER</p>
   <h2>Database fornitori</h2>
-  <div class="empty">La sezione verrà collegata al foglio dei fornitori.</div>
+  <p class="lead">Aziende, imprese e professionisti con cui lo studio è in contatto. L'elenco si aggiorna ogni mattina dal foglio Google "Database fornitori gare": le email che hanno l'etichetta <b>fornitori</b> in Gmail vengono lette e aggiunte al foglio in automatico, oppure si può scrivere una riga direttamente nel foglio.</p>
+  <div class="note" id="f-agg"></div>
+  <div class="toolbar">
+    <input id="fq" placeholder="Cerca azienda, referente, prodotto…">
+    <select id="ftipo"><option value="">Tutte le categorie</option></select>
+    <select id="floc"><option value="">Tutte le località</option></select>
+  </div>
+  <div id="flista" class="fgrid"></div>
 </section>
 </main>
 <footer>Fonti: TED (Gazzetta UE) · ANAC pubblicità legale · analisi automatiche da verificare sul disciplinare</footer>
@@ -152,6 +169,8 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button,section").forEach(e => e.classList.remove("active"));
   b.classList.add("active"); $("#"+b.dataset.t).classList.add("active");
   $("#c-tav").textContent = b.dataset.t === "gare" ? "01 · Gare" : "02 · Fornitori";
+  $("#c-num").previousElementSibling.textContent = b.dataset.t === "gare" ? "Bandi" : "Fornitori";
+  b.dataset.t === "gare" ? render() : renderF();
 });
 $("#agg").innerHTML = "Ultimo aggiornamento: <b>" + dmy(DATA.aggiornato) + "</b> · " + DATA.gare.length + " bandi. L'analisi è automatica: combina i dati dell'avviso (TED o ANAC) con le regole del Codice appalti per un'architetta libera professionista. Le soglie precise (fatturato, servizi analoghi) sono nel disciplinare.";
 $("#c-data").textContent = dmy(DATA.aggiornato);
@@ -212,6 +231,40 @@ function render() {
 $("#lista").addEventListener("change", e => { const c = e.target.closest(".card"); if (c && e.target.dataset.k) {
   (saved[c.dataset.id] ||= {})[e.target.dataset.k] = e.target.value; persist(); } });
 render();
+
+// ---- Fornitori ----
+const FORN = DATA.fornitori || [];
+const tel = t => t.replace(/[^+\d]/g, "");
+$("#f-agg").innerHTML = FORN.length
+  ? "<b>" + FORN.length + "</b> fornitori e partner · aggiornato al <b>" + dmy(DATA.aggiornato) + "</b>. Per aggiungerne uno: etichetta <b>fornitori</b> sull'email in Gmail, oppure una nuova riga nel foglio."
+  : "Nessun fornitore ancora nel foglio. Metti l'etichetta <b>fornitori</b> alle email in Gmail oppure scrivi una riga nel foglio: comparirà qui il giorno dopo.";
+const cat = f => (f.tipo || "").split(/,\s*/).filter(Boolean);
+[...new Set(FORN.flatMap(cat).map(t => t.toLowerCase()))].sort().forEach(t => $("#ftipo").insertAdjacentHTML("beforeend", `<option>${esc(t)}</option>`));
+[...new Set(FORN.map(f => f.localita).filter(Boolean))].sort().forEach(t => $("#floc").insertAdjacentHTML("beforeend", `<option>${esc(t)}</option>`));
+function fcard(f) {
+  const riga = (k, v) => v ? `<li><span>${k}</span><div>${v}</div></li>` : "";
+  return `<article class="card">
+    <h4>${esc(f.azienda || f.referente)}</h4>
+    <div class="chi">${esc([f.azienda ? f.referente : "", f.localita].filter(Boolean).join(" · ")) || "&nbsp;"}</div>
+    <div class="tags">${cat(f).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+    ${f.descrizione ? `<p class="desc">${esc(f.descrizione)}</p>` : `<p class="desc"></p>`}
+    <ul class="contatti">
+      ${riga("Email", f.email ? `<a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : "")}
+      ${riga("Tel.", f.telefono ? `<a href="tel:${esc(tel(f.telefono))}">${esc(f.telefono)}</a>` : "")}
+      ${riga("Sito", f.sito ? `<a href="${esc(f.sito)}" target="_blank" rel="noopener">${esc(f.sito.replace(/^https?:\/\//, ""))}</a>` : "")}
+      ${riga("Dal", f.data ? esc(dmy(f.data)) : "")}
+    </ul>
+  </article>`;
+}
+function renderF() {
+  const q = $("#fq").value.trim().toLowerCase(), t = $("#ftipo").value, l = $("#floc").value;
+  const f = FORN.filter(x => (!q || Object.values(x).join(" ").toLowerCase().includes(q))
+    && (!t || cat(x).some(c => c.toLowerCase() === t)) && (!l || x.localita === l));
+  $("#flista").innerHTML = f.length ? f.map(fcard).join("") : `<div class="empty" style="grid-column:1/-1">Nessun fornitore con questi filtri.</div>`;
+  $("#c-num").textContent = f.length;
+}
+["#fq","#ftipo","#floc"].forEach(s => $(s).addEventListener("input", renderF));
+renderF(); render();
 </script>
 </body>
 </html>

@@ -27,6 +27,7 @@ jobs:
       - name: Scarica le gare da TED
         env:
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+          MAIL_STUDIO: ${{ secrets.MAIL_STUDIO }}
         run: python scripts/fetch_ted.py 45
       - name: Controllo fonti (ANAC e analisi Make presenti)
         continue-on-error: true
