@@ -77,7 +77,7 @@
 <section id="gare" class="active">
   <p class="eyebrow">TED · GARE ITALIANE APERTE</p>
   <h2>Ristrutturazione, restauro, efficientamento, BIM</h2>
-  <p class="lead">Bandi in corso sul portale europeo TED e sulla piattaforma nazionale ANAC (anche sotto la soglia europea), raggruppati per tipo di gara. Per ognuno, il riepilogo indica i requisiti per partecipare e le possibili cause di esclusione.</p>
+  <p class="lead">Bandi con almeno 10 giorni prima della scadenza, dal portale europeo TED e dalla piattaforma nazionale ANAC (anche sotto la soglia europea), raggruppati per tipo di gara. Per ognuno, il riepilogo indica i requisiti per partecipare e le possibili cause di esclusione.</p>
   <div class="note" id="agg"></div>
   <div class="toolbar">
     <input id="q" placeholder="Cerca per titolo o ente…">
@@ -102,6 +102,7 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem("gare-note") || "{}"); } catch(e) {}
 const persist = () => { try { localStorage.setItem("gare-note", JSON.stringify(saved)); } catch(e) {} };
 const oggi = new Date().toISOString().slice(0,10);
+const MIN_GG = 10; // mostra solo i bandi che scadono tra almeno 10 giorni
 const eur = n => n == null ? "n.d." : new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(n);
 const dmy = d => d ? d.split("-").reverse().join("/") : "n.d.";
 const giorni = d => d ? Math.ceil((new Date(d) - new Date(oggi)) / 864e5) : null;
@@ -117,7 +118,7 @@ function card(g) {
   const gg = giorni(g.scadenza);
   const badge = gg == null ? '<span class="badge nd">scadenza n.d.</span>'
     : gg < 0 ? '<span class="badge nd">scaduta</span>'
-    : gg <= 10 ? `<span class="badge soon">scade tra ${gg} gg</span>` : `<span class="badge open">aperta · ${gg} gg</span>`;
+    : gg <= 15 ? `<span class="badge soon">scade tra ${gg} gg</span>` : `<span class="badge open">aperta · ${gg} gg</span>`;
   const A = g.analisi || {pro:[],contro:[],verifica:[],esclusioni:[]};
   const li = (arr, vuoto) => arr.length ? "<ul>" + arr.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>" : `<span class="na">${vuoto}</span>`;
   const req = li(A.pro.map(x=>"✓ "+x).concat(A.contro.map(x=>"⚠ "+x)), "Nessuna indicazione.");
@@ -155,7 +156,7 @@ function card(g) {
 }
 function render() {
   const q = $("#q").value.toLowerCase(), tema = $("#tema").value, st = $("#stato").value;
-  const f = DATA.gare.filter(g => (!q || (g.titolo+" "+g.ente).toLowerCase().includes(q)) && (!tema || g.temi.includes(tema))
+  const f = DATA.gare.filter(g => (g.scadenza == null || g.scadenza === "" || giorni(g.scadenza) >= MIN_GG) && (!q || (g.titolo+" "+g.ente).toLowerCase().includes(q)) && (!tema || g.temi.includes(tema))
     && (st !== "aperte" || (giorni(g.scadenza) ?? 1) >= 0) && (st !== "seguite" || (saved[g.id]||{}).stato && saved[g.id].stato !== "Da valutare"));
   if (!f.length) { $("#lista").innerHTML = '<div class="empty">Nessuna gara con questi filtri.</div>'; return; }
   const tipi = [...TIPI, ...new Set(f.map(g=>g.tipo).filter(t=>!TIPI.includes(t)))];
