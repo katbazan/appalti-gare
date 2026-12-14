@@ -33,7 +33,7 @@ jobs:
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
         run: |
           test -n "$SITE_PASSWORD" || { echo "Manca il segreto SITE_PASSWORD"; exit 1; }
-          npx --yes staticrypt@3.5.3 dist/index.html -p "$SITE_PASSWORD" --short \
+          npx --yes staticrypt@3.5.4 dist/index.html -p "$SITE_PASSWORD" --short \
             -d site_out --remember 30 \
             --template-title "Accesso riservato" \
             --template-instructions "Inserisci la password dello studio." \
