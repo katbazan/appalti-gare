@@ -4,78 +4,118 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Studio – Gare e Fornitori</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --paper:#EEF1F0; --paper-dim:#E3E8E6; --ink:#131A22; --ink-soft:#4A5560;
-    --blue:#123A66; --blue-line:#7FA9C9; --stamp:#B5432B; --stamp-soft:#EAD9D3;
-    --ok:#2F6B4F; --ok-soft:#DCEBE3; --warn:#8A5A00; --warn-soft:#F4E6C8; --line:#C7D0CE;
-    --mono:"IBM Plex Mono",Consolas,monospace; --sans:"Inter",-apple-system,"Segoe UI",sans-serif; --serif:"Source Serif 4",Georgia,serif;
+    --paper:#F3F0E8; --paper-dim:#E8E4D9; --ink:#1C1C1A; --ink-soft:#5B5A55; --grid:rgba(28,28,26,.055); --grid-major:rgba(28,28,26,.09);
+    --blue:#1C1C1A; --blue-line:#1C1C1A; --accent:#B3261E; --stamp:#B3261E; --stamp-soft:rgba(179,38,30,.07);
+    --ok:#2E5E45; --ok-soft:rgba(46,94,69,.08); --warn:#9A6200; --warn-soft:rgba(154,98,0,.1); --line:#1C1C1A; --hair:rgba(28,28,26,.25);
+    --mono:"IBM Plex Mono",Consolas,monospace; --sans:"IBM Plex Sans",-apple-system,"Segoe UI",sans-serif; --cond:"Barlow Condensed","Arial Narrow",sans-serif;
   }
-  @media (prefers-color-scheme: dark){
+  @media (prefers-color-scheme: dark){ /* cianografia */
     :root{
-      --paper:#0F1720; --paper-dim:#151F2A; --ink:#E9EDEF; --ink-soft:#9FAEB8;
-      --blue:#7FA9C9; --blue-line:#2A4A66; --stamp:#E08A6F; --stamp-soft:#3A2420;
-      --ok:#7CC7A0; --ok-soft:#1B3328; --warn:#E3B55A; --warn-soft:#3A2F14; --line:#2A3742;
+      --paper:#0F2D4F; --paper-dim:#143760; --ink:#EAF2FA; --ink-soft:#A9C2DA; --grid:rgba(234,242,250,.06); --grid-major:rgba(234,242,250,.11);
+      --blue:#EAF2FA; --blue-line:#EAF2FA; --accent:#FF8A7A; --stamp:#FF8A7A; --stamp-soft:rgba(255,138,122,.09);
+      --ok:#8FE0B5; --ok-soft:rgba(143,224,181,.08); --warn:#FFD27A; --warn-soft:rgba(255,210,122,.1); --line:#EAF2FA; --hair:rgba(234,242,250,.3);
     }
   }
   *{box-sizing:border-box}
-  html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans)}
-  header{position:sticky;top:0;z-index:10;background:var(--paper);border-bottom:1px solid var(--line);padding:16px 20px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
-  header h1{font-family:var(--serif);font-size:21px;margin:0}
-  nav{display:flex;gap:4px}
-  nav button{font:14px var(--sans);color:var(--ink-soft);background:none;border:0;padding:8px 14px;border-radius:6px;cursor:pointer}
-  nav button.active{background:var(--blue);color:var(--paper)}
-  main{max-width:1000px;margin:0 auto;padding:28px 20px 70px}
+  html,body{margin:0;color:var(--ink);font:15px/1.5 var(--sans);background-color:var(--paper);
+    background-image:linear-gradient(var(--grid-major) 1px,transparent 1px),linear-gradient(90deg,var(--grid-major) 1px,transparent 1px),
+      linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:100px 100px,100px 100px,20px 20px,20px 20px}
+  a{color:var(--ink);text-decoration-color:var(--accent);text-underline-offset:3px}
+  /* cartiglio */
+  header{position:sticky;top:0;z-index:10;background:var(--paper);border-bottom:2px solid var(--line)}
+  .cartiglio{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:2.2fr 1fr 1fr 1fr auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  .cartiglio > div{border-right:1px solid var(--line);padding:8px 12px;min-width:0}
+  .cartiglio > div:last-child{border-right:0}
+  .cartiglio small{display:block;font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+  .cartiglio strong{font:600 15px var(--cond);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  header h1{font:600 24px/1.1 var(--cond);letter-spacing:.08em;text-transform:uppercase;margin:2px 0 0}
+  header h1 span{color:var(--accent)}
+  nav{display:flex;align-items:stretch}
+  nav button{font:600 14px var(--cond);letter-spacing:.12em;text-transform:uppercase;color:var(--ink);background:none;border:0;border-left:1px solid var(--line);padding:0 18px;cursor:pointer}
+  nav button:first-child{border-left:0}
+  nav button.active{background:var(--ink);color:var(--paper)}
+  @media(max-width:760px){.cartiglio{grid-template-columns:1fr auto}.cartiglio .opt{display:none}}
+  main{max-width:1080px;margin:0 auto;padding:36px 20px 80px}
   section{display:none} section.active{display:block}
-  .eyebrow{font:12px var(--mono);color:var(--blue);margin:0 0 6px}
-  h2{font-family:var(--serif);font-size:28px;margin:0 0 8px}
-  .lead{color:var(--ink-soft);line-height:1.5;margin:0 0 20px;max-width:66ch}
-  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 20px}
-  .toolbar input,.toolbar select{font:14px var(--sans);padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+  .eyebrow{font:500 11px var(--mono);letter-spacing:.14em;color:var(--accent);margin:0 0 10px;text-transform:uppercase}
+  h2{font:500 40px/1.05 var(--cond);letter-spacing:.02em;text-transform:uppercase;margin:0 0 12px}
+  .lead{color:var(--ink-soft);margin:0 0 22px;max-width:70ch}
+  .note{font:12px/1.6 var(--mono);color:var(--ink-soft);border:1px solid var(--hair);border-left:3px solid var(--accent);padding:10px 14px;margin-bottom:22px;background:var(--paper)}
+  .note b{color:var(--ink)}
+  .toolbar{display:flex;gap:0;flex-wrap:wrap;margin:0 0 26px;border:1px solid var(--line);background:var(--paper)}
+  .toolbar input,.toolbar select{font:14px var(--sans);padding:11px 14px;border:0;border-right:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);outline:none}
+  .toolbar select:last-child{border-right:0}
   .toolbar input{flex:1;min-width:200px}
-  .group-head{display:flex;gap:10px;align-items:baseline;margin:30px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
-  .group-head h3{font-family:var(--serif);font-size:19px;margin:0}
-  .count{font:12px var(--mono);color:var(--ink-soft)}
-  .card{border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:12px;background:var(--paper)}
-  .card h4{font-family:var(--serif);font-size:17px;margin:0 0 8px;line-height:1.35}
-  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-  .tag{font:11px var(--mono);border:1px solid var(--blue-line);color:var(--blue);border-radius:3px;padding:2px 7px}
-  .badge{font:11px var(--mono);border-radius:3px;padding:2px 7px}
-  .badge.open{background:var(--ok-soft);color:var(--ok)} .badge.soon{background:var(--warn-soft);color:var(--warn)} .badge.nd{background:var(--paper-dim);color:var(--ink-soft)}
-  .meta{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--ink-soft)}
-  .meta b{color:var(--ink);font:12.5px var(--mono);font-weight:500}
-  details{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
-  summary{cursor:pointer;font-size:13.5px;color:var(--blue)}
-  .req{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
-  @media(max-width:680px){.req{grid-template-columns:1fr}}
-  .box{border-radius:6px;padding:10px 12px;font-size:13px;line-height:1.5}
-  .box h5{margin:0 0 6px;font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.04em}
-  .box ul{margin:0;padding-left:18px}
+  .toolbar input:focus,.toolbar select:focus{background:var(--paper-dim)}
+  /* intestazione gruppo, stile numerazione tavole */
+  .group-head{display:flex;gap:14px;align-items:baseline;margin:44px 0 16px;counter-increment:grp}
+  #lista{counter-reset:grp}
+  .group-head::before{content:counter(grp,decimal-leading-zero);font:500 13px var(--mono);color:var(--accent)}
+  .group-head h3{font:600 22px var(--cond);letter-spacing:.08em;text-transform:uppercase;margin:0;white-space:nowrap}
+  .group-head::after{content:"";flex:1;border-bottom:1px solid var(--line);transform:translateY(-5px)}
+  .count{font:12px var(--mono);color:var(--ink-soft);order:2}
+  /* scheda con crocini di registro */
+  .card{position:relative;border:1px solid var(--line);padding:20px 22px 18px;margin-bottom:22px;background:var(--paper)}
+  .card::before,.card::after{content:"";position:absolute;width:14px;height:14px;pointer-events:none}
+  .card::before{top:-8px;left:-8px;border-right:1px solid var(--accent);border-bottom:1px solid var(--accent)}
+  .card::after{bottom:-8px;right:-8px;border-left:1px solid var(--accent);border-top:1px solid var(--accent)}
+  .card h4{font:500 21px/1.2 var(--cond);letter-spacing:.02em;margin:0 0 10px;text-transform:uppercase}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .tag{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--hair);color:var(--ink-soft);padding:2px 7px}
+  .badge{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border:1px solid currentColor}
+  .badge.open,.badge.ok{color:var(--ok)} .badge.soon{color:var(--warn)} .badge.nd{color:var(--ink-soft)} .badge.chk{color:var(--ink-soft)}
+  .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);margin:6px 0 4px}
+  .meta span{padding:7px 10px 7px 0;font:500 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+  .meta b{display:block;color:var(--ink);font:500 14px var(--sans);letter-spacing:0;text-transform:none;margin-top:2px}
+  /* quota: linea di misura fino alla scadenza */
+  .quota{display:flex;align-items:center;gap:8px;margin:12px 0 2px;font:500 11px var(--mono);color:var(--ink-soft)}
+  .quota i{flex:1;height:9px;position:relative;border-left:1px solid var(--ink);border-right:1px solid var(--ink)}
+  .quota i::before{content:"";position:absolute;left:0;right:0;top:4px;border-top:1px solid var(--ink)}
+  .quota i b{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(45deg,var(--accent) 0 1px,transparent 1px 5px);opacity:.55}
+  details{margin-top:14px;border-top:1px dashed var(--hair);padding-top:10px}
+  summary{cursor:pointer;font:600 13px var(--cond);letter-spacing:.12em;text-transform:uppercase}
+  summary::marker{color:var(--accent)}
+  .req{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:12px;border:1px solid var(--line)}
+  .req .box + .box{border-left:1px solid var(--line)}
+  @media(max-width:680px){.req{grid-template-columns:1fr}.req .box + .box{border-left:0;border-top:1px solid var(--line)}}
+  .box{padding:12px 14px;font-size:13.5px;line-height:1.55}
+  .box h5{margin:0 0 8px;font:600 13px var(--cond);text-transform:uppercase;letter-spacing:.12em}
+  .box ul{margin:0;padding-left:16px} .box li{margin-bottom:4px}
   .box.in{background:var(--ok-soft)} .box.in h5{color:var(--ok)}
   .box.out{background:var(--stamp-soft)} .box.out h5{color:var(--stamp)}
-  .box.chk{background:#f4f1e8;margin-top:12px} .box.chk h5{color:#7a6a3a}
-  .ai{border:1px solid var(--ok);border-radius:8px;padding:12px;margin:12px 0}
-  .ai-h{font:600 13px var(--mono);text-transform:uppercase;letter-spacing:.04em;display:flex;gap:8px;align-items:center}
-  .badge.ok{background:var(--ok-soft);color:var(--ok)} .badge.chk{background:#f4f1e8;color:#7a6a3a}
-  .desc{font-size:13px;line-height:1.5;margin:10px 0 0;color:var(--ink-soft)}
+  .box.chk{border:1px solid var(--hair);margin-top:12px;background:transparent} .box.chk h5{color:var(--ink)}
+  .ai{border:1px solid var(--line);border-top:3px solid var(--ink);padding:14px;margin:14px 0 4px}
+  .ai-h{font:600 15px var(--cond);text-transform:uppercase;letter-spacing:.12em;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .desc{font-size:13.5px;line-height:1.55;margin:10px 0 0;color:var(--ink-soft)}
   .box .na{color:var(--ink-soft);font-style:italic}
-  .links{margin-top:10px;font-size:13px;display:flex;gap:14px;flex-wrap:wrap}
-  a{color:var(--blue)}
-  .stato{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
-  .stato select,.stato input{font:13px var(--sans);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
-  .stato input{flex:1;min-width:180px}
-  .note{font-size:12.5px;color:var(--ink-soft);border:1px solid var(--line);border-left:3px solid var(--stamp);border-radius:6px;padding:10px 12px;margin-bottom:18px;line-height:1.55}
-  .empty{border:1px dashed var(--line);border-radius:8px;padding:34px 24px;text-align:center;color:var(--ink-soft)}
+  .links{margin-top:14px;display:flex;gap:0;flex-wrap:wrap}
+  .links a{font:600 12.5px var(--cond);letter-spacing:.12em;text-transform:uppercase;text-decoration:none;border:1px solid var(--line);padding:6px 12px;margin:0 -1px -1px 0}
+  .links a:hover{background:var(--ink);color:var(--paper)}
+  .stato{margin-top:14px;display:flex;gap:0;flex-wrap:wrap;border:1px solid var(--hair)}
+  .stato select,.stato input{font:13px var(--sans);padding:8px 10px;border:0;border-right:1px solid var(--hair);background:transparent;color:var(--ink);border-radius:0}
+  .stato input{flex:1;min-width:180px;border-right:0}
+  .empty{border:1px dashed var(--line);padding:40px 24px;text-align:center;color:var(--ink-soft);font:13px var(--mono)}
+  footer{max-width:1080px;margin:0 auto;padding:0 20px 30px;font:11px var(--mono);color:var(--ink-soft);letter-spacing:.08em;text-transform:uppercase}
 </style>
 </head>
 <body>
 <header>
-  <h1>Studio – Gare e Fornitori</h1>
-  <nav><button data-t="gare" class="active">Gare</button><button data-t="fornitori">Fornitori</button></nav>
+  <div class="cartiglio">
+    <div><small>Studio di architettura · intranet</small><h1>Gare <span>&amp;</span> Fornitori</h1></div>
+    <div class="opt"><small>Tavola</small><strong id="c-tav">01 · Gare</strong></div>
+    <div class="opt"><small>Aggiornata al</small><strong id="c-data">—</strong></div>
+    <div class="opt"><small>Bandi</small><strong id="c-num">—</strong></div>
+    <nav><button data-t="gare" class="active">Gare</button><button data-t="fornitori">Fornitori</button></nav>
+  </div>
 </header>
 <main>
 <section id="gare" class="active">
-  <p class="eyebrow">TED · GARE ITALIANE APERTE</p>
+  <p class="eyebrow">TED + ANAC · gare italiane aperte</p>
   <h2>Ristrutturazione, restauro, efficientamento, BIM</h2>
   <p class="lead">Bandi con almeno 10 giorni prima della scadenza, dal portale europeo TED e dalla piattaforma nazionale ANAC (anche sotto la soglia europea), raggruppati per tipo di gara. Per ognuno, il riepilogo indica i requisiti per partecipare e le possibili cause di esclusione.</p>
   <div class="note" id="agg"></div>
@@ -92,6 +132,7 @@
   <div class="empty">La sezione verrà collegata al foglio dei fornitori.</div>
 </section>
 </main>
+<footer>Fonti: TED (Gazzetta UE) · ANAC pubblicità legale · analisi automatiche da verificare sul disciplinare</footer>
 <script>
 const DATA = __DATA__;
 const TIPI = ["Lavori","Servizi di architettura e ingegneria","Concessioni e PPP","Accordi quadro"];
@@ -110,8 +151,10 @@ const giorni = d => d ? Math.ceil((new Date(d) - new Date(oggi)) / 864e5) : null
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button,section").forEach(e => e.classList.remove("active"));
   b.classList.add("active"); $("#"+b.dataset.t).classList.add("active");
+  $("#c-tav").textContent = b.dataset.t === "gare" ? "01 · Gare" : "02 · Fornitori";
 });
 $("#agg").innerHTML = "Ultimo aggiornamento: <b>" + dmy(DATA.aggiornato) + "</b> · " + DATA.gare.length + " bandi. L'analisi è automatica: combina i dati dell'avviso (TED o ANAC) con le regole del Codice appalti per un'architetta libera professionista. Le soglie precise (fatturato, servizi analoghi) sono nel disciplinare.";
+$("#c-data").textContent = dmy(DATA.aggiornato);
 [...new Set(DATA.gare.flatMap(g => g.temi))].sort().forEach(t => $("#tema").insertAdjacentHTML("beforeend", `<option>${esc(t)}</option>`));
 
 function card(g) {
@@ -141,7 +184,8 @@ function card(g) {
   return `<div class="card" data-id="${esc(g.id)}">
     <div class="tags">${g.temi.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}${badge}<span class="tag">${esc(g.fonte||"TED")}</span>${AI?'<span class="tag">disciplinare analizzato</span>':""}</div>
     <h4>${esc(g.titolo)}</h4>
-    <div class="meta"><span>Ente: <b>${esc(g.ente)}</b></span><span>Scadenza: <b>${dmy(g.scadenza)}</b></span><span>Importo: <b>${eur(g.importo)}</b></span></div>
+    <div class="meta"><span>Ente<b>${esc(g.ente)}</b></span><span>Scadenza<b>${dmy(g.scadenza)}</b></span><span>Importo<b>${eur(g.importo)}</b></span></div>
+    ${gg!=null && gg>=0 ? `<div class="quota"><span>oggi</span><i><b style="width:${Math.min(100,Math.round(gg/60*100))}%"></b></i><span>${gg} gg → ${dmy(g.scadenza)}</span></div>` : ""}
     ${aiBox}
     <details><summary>${AI ? "Lettura dell'avviso" : "Requisiti ed esclusioni (dall'avviso)"}</summary>
       <div class="req"><div class="box in"><h5>Per cosa possiamo essere inclusi</h5>${req}</div>
@@ -158,6 +202,7 @@ function render() {
   const q = $("#q").value.toLowerCase(), tema = $("#tema").value, st = $("#stato").value;
   const f = DATA.gare.filter(g => (g.scadenza == null || g.scadenza === "" || giorni(g.scadenza) >= MIN_GG) && (!q || (g.titolo+" "+g.ente).toLowerCase().includes(q)) && (!tema || g.temi.includes(tema))
     && (st !== "aperte" || (giorni(g.scadenza) ?? 1) >= 0) && (st !== "seguite" || (saved[g.id]||{}).stato && saved[g.id].stato !== "Da valutare"));
+  $("#c-num").textContent = f.length;
   if (!f.length) { $("#lista").innerHTML = '<div class="empty">Nessuna gara con questi filtri.</div>'; return; }
   const tipi = [...TIPI, ...new Set(f.map(g=>g.tipo).filter(t=>!TIPI.includes(t)))];
   $("#lista").innerHTML = tipi.map(t => { const gs = f.filter(g=>g.tipo===t); return gs.length ?
