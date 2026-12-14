@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Studio – Gare e Fornitori</title>
+<style>
+  :root{
+    --paper:#EEF1F0; --paper-dim:#E3E8E6; --ink:#131A22; --ink-soft:#4A5560;
+    --blue:#123A66; --blue-line:#7FA9C9; --stamp:#B5432B; --stamp-soft:#EAD9D3;
+    --ok:#2F6B4F; --ok-soft:#DCEBE3; --warn:#8A5A00; --warn-soft:#F4E6C8; --line:#C7D0CE;
+    --mono:"IBM Plex Mono",Consolas,monospace; --sans:"Inter",-apple-system,"Segoe UI",sans-serif; --serif:"Source Serif 4",Georgia,serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --paper:#0F1720; --paper-dim:#151F2A; --ink:#E9EDEF; --ink-soft:#9FAEB8;
+      --blue:#7FA9C9; --blue-line:#2A4A66; --stamp:#E08A6F; --stamp-soft:#3A2420;
+      --ok:#7CC7A0; --ok-soft:#1B3328; --warn:#E3B55A; --warn-soft:#3A2F14; --line:#2A3742;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans)}
+  header{position:sticky;top:0;z-index:10;background:var(--paper);border-bottom:1px solid var(--line);padding:16px 20px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  header h1{font-family:var(--serif);font-size:21px;margin:0}
+  nav{display:flex;gap:4px}
+  nav button{font:14px var(--sans);color:var(--ink-soft);background:none;border:0;padding:8px 14px;border-radius:6px;cursor:pointer}
+  nav button.active{background:var(--blue);color:var(--paper)}
+  main{max-width:1000px;margin:0 auto;padding:28px 20px 70px}
+  section{display:none} section.active{display:block}
+  .eyebrow{font:12px var(--mono);color:var(--blue);margin:0 0 6px}
+  h2{font-family:var(--serif);font-size:28px;margin:0 0 8px}
+  .lead{color:var(--ink-soft);line-height:1.5;margin:0 0 20px;max-width:66ch}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 20px}
+  .toolbar input,.toolbar select{font:14px var(--sans);padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+  .toolbar input{flex:1;min-width:200px}
+  .group-head{display:flex;gap:10px;align-items:baseline;margin:30px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .group-head h3{font-family:var(--serif);font-size:19px;margin:0}
+  .count{font:12px var(--mono);color:var(--ink-soft)}
+  .card{border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:12px;background:var(--paper)}
+  .card h4{font-family:var(--serif);font-size:17px;margin:0 0 8px;line-height:1.35}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .tag{font:11px var(--mono);border:1px solid var(--blue-line);color:var(--blue);border-radius:3px;padding:2px 7px}
+  .badge{font:11px var(--mono);border-radius:3px;padding:2px 7px}
+  .badge.open{background:var(--ok-soft);color:var(--ok)} .badge.soon{background:var(--warn-soft);color:var(--warn)} .badge.nd{background:var(--paper-dim);color:var(--ink-soft)}
+  .meta{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--ink-soft)}
+  .meta b{color:var(--ink);font:12.5px var(--mono);font-weight:500}
+  details{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+  summary{cursor:pointer;font-size:13.5px;color:var(--blue)}
+  .req{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+  @media(max-width:680px){.req{grid-template-columns:1fr}}
+  .box{border-radius:6px;padding:10px 12px;font-size:13px;line-height:1.5}
+  .box h5{margin:0 0 6px;font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.04em}
+  .box ul{margin:0;padding-left:18px}
+  .box.in{background:var(--ok-soft)} .box.in h5{color:var(--ok)}
+  .box.out{background:var(--stamp-soft)} .box.out h5{color:var(--stamp)}
+  .box .na{color:var(--ink-soft);font-style:italic}
+  .links{margin-top:10px;font-size:13px;display:flex;gap:14px;flex-wrap:wrap}
+  a{color:var(--blue)}
+  .stato{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+  .stato select,.stato input{font:13px var(--sans);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+  .stato input{flex:1;min-width:180px}
+  .note{font-size:12.5px;color:var(--ink-soft);border:1px solid var(--line);border-left:3px solid var(--stamp);border-radius:6px;padding:10px 12px;margin-bottom:18px;line-height:1.55}
+  .empty{border:1px dashed var(--line);border-radius:8px;padding:34px 24px;text-align:center;color:var(--ink-soft)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Studio – Gare e Fornitori</h1>
+  <nav><button data-t="gare" class="active">Gare</button><button data-t="fornitori">Fornitori</button></nav>
+</header>
+<main>
+<section id="gare" class="active">
+  <p class="eyebrow">TED · GARE ITALIANE APERTE</p>
+  <h2>Ristrutturazione, restauro, efficientamento, BIM</h2>
+  <p class="lead">Bandi in corso sul portale europeo TED, raggruppati per tipo di gara. Per ognuno, il riepilogo indica i requisiti per partecipare e le possibili cause di esclusione.</p>
+  <div class="note" id="agg"></div>
+  <div class="toolbar">
+    <input id="q" placeholder="Cerca per titolo o ente…">
+    <select id="tema"><option value="">Tutti i temi</option></select>
+    <select id="stato"><option value="">Tutte le gare</option><option value="aperte">Con scadenza futura</option><option value="seguite">Che sto seguendo</option></select>
+  </div>
+  <div id="lista"></div>
+</section>
+<section id="fornitori">
+  <p class="eyebrow">FORNITORI E PARTNER</p>
+  <h2>Database fornitori</h2>
+  <div class="empty">La sezione verrà collegata al foglio dei fornitori.</div>
+</section>
+</main>
+<script>
+const DATA = __DATA__;
+const TIPI = ["Lavori","Servizi di architettura e ingegneria","Concessioni e PPP","Accordi quadro"];
+const STATI = ["Da valutare","In preparazione","Inviata","Vinta","Persa","Scartata"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem("gare-note") || "{}"); } catch(e) {}
+const persist = () => { try { localStorage.setItem("gare-note", JSON.stringify(saved)); } catch(e) {} };
+const oggi = new Date().toISOString().slice(0,10);
+const eur = n => n == null ? "n.d." : new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(n);
+const dmy = d => d ? d.split("-").reverse().join("/") : "n.d.";
+const giorni = d => d ? Math.ceil((new Date(d) - new Date(oggi)) / 864e5) : null;
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button,section").forEach(e => e.classList.remove("active"));
+  b.classList.add("active"); $("#"+b.dataset.t).classList.add("active");
+});
+$("#agg").innerHTML = "Ultimo aggiornamento: <b>" + dmy(DATA.aggiornato) + "</b> · " + DATA.gare.length + " bandi. Il riepilogo di requisiti ed esclusioni è una lettura automatica dell'avviso su TED: va sempre verificato sul disciplinare di gara.";
+[...new Set(DATA.gare.flatMap(g => g.temi))].sort().forEach(t => $("#tema").insertAdjacentHTML("beforeend", `<option>${esc(t)}</option>`));
+
+function card(g) {
+  const gg = giorni(g.scadenza);
+  const badge = gg == null ? '<span class="badge nd">scadenza n.d.</span>'
+    : gg < 0 ? '<span class="badge nd">scaduta</span>'
+    : gg <= 10 ? `<span class="badge soon">scade tra ${gg} gg</span>` : `<span class="badge open">aperta · ${gg} gg</span>`;
+  const req = g.requisiti.length ? "<ul>" + g.requisiti.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>"
+    : '<span class="na">L\'avviso non riporta criteri di selezione strutturati: vedi disciplinare.</span>';
+  const exc = g.esclusioni.length ? "<ul>" + g.esclusioni.map(e => `<li>${esc(e[1] || e[0])}</li>`).join("") + "</ul>"
+    : '<span class="na">Nessuna indicata nell\'avviso. Valgono comunque le cause di esclusione generali (artt. 94–98 D.Lgs. 36/2023).</span>';
+  const docs = g.documenti.map((u,i) => `<a href="${esc(u)}" target="_blank" rel="noopener">Documenti di gara${g.documenti.length>1?" "+(i+1):""}</a>`).join("");
+  const s = saved[g.id] || {};
+  return `<div class="card" data-id="${esc(g.id)}">
+    <div class="tags">${g.temi.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}${badge}</div>
+    <h4>${esc(g.titolo)}</h4>
+    <div class="meta"><span>Ente: <b>${esc(g.ente)}</b></span><span>Scadenza: <b>${dmy(g.scadenza)}</b></span><span>Importo: <b>${eur(g.importo)}</b></span></div>
+    <details><summary>Requisiti ed esclusioni</summary>
+      <div class="req"><div class="box in"><h5>Per cosa possiamo essere inclusi</h5>${req}</div>
+      <div class="box out"><h5>Per cosa possiamo essere esclusi</h5>${exc}</div></div></details>
+    <div class="links"><a href="${esc(g.link)}" target="_blank" rel="noopener">Avviso su TED</a>${g.pdf?`<a href="${esc(g.pdf)}" target="_blank" rel="noopener">PDF</a>`:""}${docs}</div>
+    <div class="stato"><select data-k="stato">${STATI.map(x=>`<option${s.stato===x?" selected":""}>${x}</option>`).join("")}</select>
+      <input data-k="nota" placeholder="Nota personale (salvata solo su questo dispositivo)" value="${esc(s.nota||"")}"></div></div>`;
+}
+function render() {
+  const q = $("#q").value.toLowerCase(), tema = $("#tema").value, st = $("#stato").value;
+  const f = DATA.gare.filter(g => (!q || (g.titolo+" "+g.ente).toLowerCase().includes(q)) && (!tema || g.temi.includes(tema))
+    && (st !== "aperte" || (giorni(g.scadenza) ?? 1) >= 0) && (st !== "seguite" || (saved[g.id]||{}).stato && saved[g.id].stato !== "Da valutare"));
+  if (!f.length) { $("#lista").innerHTML = '<div class="empty">Nessuna gara con questi filtri.</div>'; return; }
+  const tipi = [...TIPI, ...new Set(f.map(g=>g.tipo).filter(t=>!TIPI.includes(t)))];
+  $("#lista").innerHTML = tipi.map(t => { const gs = f.filter(g=>g.tipo===t); return gs.length ?
+    `<div class="group-head"><h3>${esc(t)}</h3><span class="count">${gs.length}</span></div>${gs.map(card).join("")}` : ""; }).join("");
+}
+["#q","#tema","#stato"].forEach(s => $(s).addEventListener("input", render));
+$("#lista").addEventListener("change", e => { const c = e.target.closest(".card"); if (c && e.target.dataset.k) {
+  (saved[c.dataset.id] ||= {})[e.target.dataset.k] = e.target.value; persist(); } });
+render();
+</script>
+</body>
+</html>

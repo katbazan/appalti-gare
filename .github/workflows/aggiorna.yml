@@ -1,0 +1,55 @@
+name: Aggiorna gare e pubblica
+
+on:
+  schedule:
+    - cron: "17 5 * * *"   # ogni giorno, circa le 6:17 / 7:17 in Italia
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scarica le gare da TED
+        run: python scripts/fetch_ted.py 45
+      - name: Genera la pagina
+        run: python scripts/build.py
+      - name: Cifra con password
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          test -n "$SITE_PASSWORD" || { echo "Manca il segreto SITE_PASSWORD"; exit 1; }
+          npx --yes staticrypt@3.5.3 dist/index.html -p "$SITE_PASSWORD" --short \
+            -d site_out --remember 30 \
+            --template-title "Accesso riservato" \
+            --template-instructions "Inserisci la password dello studio." \
+            --template-button "Entra"
+          mv site_out/index.html site_out/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site_out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
