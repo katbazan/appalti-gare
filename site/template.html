@@ -53,6 +53,8 @@
   .box ul{margin:0;padding-left:18px}
   .box.in{background:var(--ok-soft)} .box.in h5{color:var(--ok)}
   .box.out{background:var(--stamp-soft)} .box.out h5{color:var(--stamp)}
+  .box.chk{background:#f4f1e8;margin-top:12px} .box.chk h5{color:#7a6a3a}
+  .desc{font-size:13px;line-height:1.5;margin:10px 0 0;color:var(--ink-soft)}
   .box .na{color:var(--ink-soft);font-style:italic}
   .links{margin-top:10px;font-size:13px;display:flex;gap:14px;flex-wrap:wrap}
   a{color:var(--blue)}
@@ -105,7 +107,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button,section").forEach(e => e.classList.remove("active"));
   b.classList.add("active"); $("#"+b.dataset.t).classList.add("active");
 });
-$("#agg").innerHTML = "Ultimo aggiornamento: <b>" + dmy(DATA.aggiornato) + "</b> · " + DATA.gare.length + " bandi. Il riepilogo di requisiti ed esclusioni è una lettura automatica dell'avviso su TED: va sempre verificato sul disciplinare di gara.";
+$("#agg").innerHTML = "Ultimo aggiornamento: <b>" + dmy(DATA.aggiornato) + "</b> · " + DATA.gare.length + " bandi. L'analisi è automatica: combina i dati dell'avviso TED con le regole del Codice appalti per un'architetta libera professionista. Le soglie precise (fatturato, servizi analoghi) sono nel disciplinare.";
 [...new Set(DATA.gare.flatMap(g => g.temi))].sort().forEach(t => $("#tema").insertAdjacentHTML("beforeend", `<option>${esc(t)}</option>`));
 
 function card(g) {
@@ -113,10 +115,11 @@ function card(g) {
   const badge = gg == null ? '<span class="badge nd">scadenza n.d.</span>'
     : gg < 0 ? '<span class="badge nd">scaduta</span>'
     : gg <= 10 ? `<span class="badge soon">scade tra ${gg} gg</span>` : `<span class="badge open">aperta · ${gg} gg</span>`;
-  const req = g.requisiti.length ? "<ul>" + g.requisiti.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>"
-    : '<span class="na">L\'avviso non riporta criteri di selezione strutturati: vedi disciplinare.</span>';
-  const exc = g.esclusioni.length ? "<ul>" + g.esclusioni.map(e => `<li>${esc(e[1] || e[0])}</li>`).join("") + "</ul>"
-    : '<span class="na">Nessuna indicata nell\'avviso. Valgono comunque le cause di esclusione generali (artt. 94–98 D.Lgs. 36/2023).</span>';
+  const A = g.analisi || {pro:[],contro:[],verifica:[],esclusioni:[]};
+  const li = (arr, vuoto) => arr.length ? "<ul>" + arr.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>" : `<span class="na">${vuoto}</span>`;
+  const req = li(A.pro.map(x=>"✓ "+x).concat(A.contro.map(x=>"⚠ "+x)), "Nessuna indicazione.");
+  const exc = li(A.esclusioni, "Cause generali (artt. 94–98 D.Lgs. 36/2023).");
+  const ver = li(A.verifica, "");
   const docs = g.documenti.map((u,i) => `<a href="${esc(u)}" target="_blank" rel="noopener">Documenti di gara${g.documenti.length>1?" "+(i+1):""}</a>`).join("");
   const s = saved[g.id] || {};
   return `<div class="card" data-id="${esc(g.id)}">
@@ -125,7 +128,11 @@ function card(g) {
     <div class="meta"><span>Ente: <b>${esc(g.ente)}</b></span><span>Scadenza: <b>${dmy(g.scadenza)}</b></span><span>Importo: <b>${eur(g.importo)}</b></span></div>
     <details><summary>Requisiti ed esclusioni</summary>
       <div class="req"><div class="box in"><h5>Per cosa possiamo essere inclusi</h5>${req}</div>
-      <div class="box out"><h5>Per cosa possiamo essere esclusi</h5>${exc}</div></div></details>
+      <div class="box out"><h5>Per cosa possiamo essere esclusi</h5>${exc}</div></div>
+      ${A.verifica.length?`<div class="box chk"><h5>Da verificare sul disciplinare</h5>${ver}</div>`:""}
+      ${g.descrizione?`<p class="desc"><b>Oggetto:</b> ${esc(g.descrizione)}</p>`:""}
+      ${g.note?`<p class="desc"><b>Note dell'ente:</b> ${esc(g.note)}</p>`:""}
+      ${g.piattaforma?`<p class="desc"><b>Piattaforma per l'offerta:</b> <a href="${esc(g.piattaforma)}" target="_blank" rel="noopener">${esc(g.piattaforma)}</a></p>`:""}</details>
     <div class="links"><a href="${esc(g.link)}" target="_blank" rel="noopener">Avviso su TED</a>${g.pdf?`<a href="${esc(g.pdf)}" target="_blank" rel="noopener">PDF</a>`:""}${docs}</div>
     <div class="stato"><select data-k="stato">${STATI.map(x=>`<option${s.stato===x?" selected":""}>${x}</option>`).join("")}</select>
       <input data-k="nota" placeholder="Nota personale (salvata solo su questo dispositivo)" value="${esc(s.nota||"")}"></div></div>`;

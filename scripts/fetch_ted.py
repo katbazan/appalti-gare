@@ -28,7 +28,7 @@ PAROLE = {
     "BIM": ["bim", "building information"],
 }
 CAMPI = ["publication-number", "notice-title", "buyer-name", "publication-date",
-         "deadline-receipt-tender-date-lot", "notice-type", "links"]
+         "deadline-receipt-tender-date-lot", "notice-type", "links", "classification-cpv"]
 
 
 def post(body):
@@ -81,9 +81,33 @@ def testo(el):
     return re.sub(r"\s+", " ", "".join(el.itertext())).strip()
 
 
+ITA = {"languageID": "ITA"}
+
+
+def figli(el, nome):
+    return [f for f in el if locale(f.tag) == nome]
+
+
+def primo_testo(el, nome):
+    for f in el.iter():
+        if locale(f.tag) == nome and (f.text or "").strip():
+            return testo(f)
+    return ""
+
+
+FONTE = {
+    "epo-notice": "nell'avviso",
+    "epo-procurement-document": "nei documenti di gara (disciplinare)",
+    "epo-sub-espd": "nel DGUE",
+}
+
+
 def estrai_xml(raw):
-    """Requisiti, esclusioni, documenti, importo dall'XML eForms (UBL)."""
-    res = {"requisiti": [], "esclusioni": [], "documenti": [], "importo": None, "oggetto": ""}
+    """Tutto ciò che l'avviso eForms dice su partecipazione ed esclusione."""
+    res = {"requisiti": [], "esclusioni": [], "documenti": [], "importo": None,
+           "natura": "", "descrizioni": [], "note": [], "criteri": [],
+           "garanzia": "", "fonte_requisiti": "", "fonte_esclusioni": "",
+           "procedura": "", "piattaforma": "", "pmi": False, "lotti": 0}
     try:
         root = ET.fromstring(raw)
     except ET.ParseError:
@@ -91,20 +115,59 @@ def estrai_xml(raw):
     for el in root.iter():
         nome = locale(el.tag)
         if nome == "SpecificTendererRequirement":
-            codice, desc = "", []
-            for f in el.iter():
+            codice, lista = "", ""
+            for f in el:
                 if locale(f.tag) == "TendererRequirementTypeCode":
-                    codice = (f.text or "").strip()
-                    lista = f.get("listName", "")
-                    if "exclusion" in lista:
-                        codice = "excl:" + codice
-                elif locale(f.tag) == "Description":
-                    desc.append(testo(f))
-            riga = " – ".join(d for d in desc if d)
-            if codice.startswith("excl:"):
-                res["esclusioni"].append((codice[5:], riga))
-            elif riga:
+                    codice, lista = (f.text or "").strip(), f.get("listName", "")
+            desc = primo_testo(el, "Description")
+            if lista == "exclusion-ground" or (not lista and desc):
+                if desc and desc not in res["esclusioni"]:
+                    res["esclusioni"].append(desc)
+            elif lista == "exclusion-grounds-source":
+                res["fonte_esclusioni"] = FONTE.get(codice, codice)
+            elif lista == "selection-criteria-source":
+                res["fonte_requisiti"] = FONTE.get(codice, codice)
+        elif nome == "SelectionCriteria":
+            codice = primo_testo(el, "TendererRequirementTypeCode")
+            desc = primo_testo(el, "Description")
+            parte = codice.split("-")[1] if codice.count("-") else ""
+            etichetta = {"suit": "Idoneità professionale",
+                         "stand": "Capacità economica e finanziaria",
+                         "abil": "Capacità tecniche e professionali"}.get(parte, "Requisito")
+            riga = desc if desc.lower().startswith(etichetta.lower()) else (f"{etichetta}: {desc}" if desc else etichetta)
+            if riga not in res["requisiti"]:
                 res["requisiti"].append(riga)
+        elif nome == "ProcurementTypeCode" and el.get("listName") == "contract-nature" and not res["natura"]:
+            res["natura"] = (el.text or "").strip()
+        elif nome == "ProcedureCode" and not res["procedura"]:
+            res["procedura"] = (el.text or "").strip()
+        elif nome == "ProcurementProject":
+            for f in el:
+                if locale(f.tag) in ("Description", "Note") and (f.text or "").strip():
+                    t = testo(f)
+                    dest = res["note"] if locale(f.tag) == "Note" else res["descrizioni"]
+                    if t not in dest:
+                        dest.append(t)
+            for loc in figli(el, "RealizedLocation"):
+                for f in figli(loc, "Description"):
+                    t = testo(f)
+                    if t and not t.lower().startswith("persona di contatto") and t not in res["descrizioni"]:
+                        res["descrizioni"].append(t)
+        elif nome == "ProcurementProjectLot":
+            res["lotti"] += 1
+        elif nome == "SubordinateAwardingCriterion":
+            n = primo_testo(el, "Name") or primo_testo(el, "AwardingCriterionTypeCode")
+            peso = primo_testo(el, "ParameterNumeric")
+            riga = f"{n}: {peso} punti" if peso else n
+            if riga and riga not in res["criteri"]:
+                res["criteri"].append(riga)
+        elif nome == "RequiredFinancialGuarantee" and not res["garanzia"]:
+            if primo_testo(el, "GuaranteeTypeCode") == "true":
+                res["garanzia"] = primo_testo(el, "Description") or "richiesta"
+        elif nome == "SMESuitableIndicator" and (el.text or "").strip() == "true":
+            res["pmi"] = True
+        elif nome == "TenderRecipientParty" and not res["piattaforma"]:
+            res["piattaforma"] = primo_testo(el, "EndpointID")
         elif nome == "ExternalReference":
             for f in el:
                 if locale(f.tag) == "URI" and (f.text or "").startswith("http"):
@@ -114,16 +177,71 @@ def estrai_xml(raw):
                 res["importo"] = float(el.text)
             except (TypeError, ValueError):
                 pass
-    # requisiti anche da TendererQualificationRequest con descrizione diretta
-    for el in root.iter():
-        if locale(el.tag) == "TendererQualificationRequest":
-            for f in el:
-                if locale(f.tag) == "Description":
-                    t = testo(f)
-                    if t and t not in res["requisiti"]:
-                        res["requisiti"].append(t)
     res["documenti"] = list(dict.fromkeys(res["documenti"]))
     return res
+
+
+SOA = re.compile(r"\b(OG\s?\d{1,2}|OS\s?\d{1,2}(?:-[AB])?)\b")
+ID_OPERE = re.compile(r"\b(E\.\d{2}|S\.\d{2}|IA\.\d{2}|V\.\d{2}|D\.\d{2}|P\.\d{2}|T\.\d{2})\b")
+
+
+def analisi(g, d):
+    """Lettura ragionata per un'architetta libera professionista."""
+    testo_tot = " ".join([g["titolo"]] + d["descrizioni"] + d["note"] + d["requisiti"] + d["esclusioni"])
+    t = testo_tot.lower()
+    servizi = d["natura"] == "services" or g["tipo"] == "Servizi di architettura e ingegneria"
+    lavori = d["natura"] == "works" or (not servizi and g["tipo"] in ("Lavori", "Accordi quadro"))
+    integrato = lavori and any(k in t for k in ("progettazione esecutiva", "appalto integrato", "progettazione e esecuzione", "progettazione ed esecuzione"))
+    imp = d["importo"] or 0
+    pro, contro, verifica = [], [], []
+
+    if servizi:
+        pro.append("Servizio tecnico di architettura/ingegneria: puoi partecipare come professionista singola, studio associato o in raggruppamento (RTP).")
+        pro.append("Requisiti di base: laurea in architettura, abilitazione e iscrizione all'Ordine; regolarità contributiva (Inarcassa).")
+        if imp >= 140000:
+            verifica.append("Importo sopra 140.000 €: di solito si chiedono servizi analoghi negli ultimi 10 anni per categorie e ID opere (All. II.12 D.Lgs. 36/2023), più fatturato o polizza professionale.")
+        if imp >= 500000:
+            contro.append(f"Importo elevato ({imp:,.0f} €): da sola è difficile avere servizi analoghi sufficienti. Valuta un RTP con altri professionisti.".replace(",", "."))
+        if any(k in t for k in ("direzione lavori", "direzione dei lavori", "coordinamento della sicurezza", "csp", "cse")):
+            verifica.append("Include direzione lavori e/o coordinamento sicurezza: per la sicurezza serve l'abilitazione ex D.Lgs. 81/2008 (corso 120 ore + aggiornamenti), altrimenti va un partner che la abbia.")
+        if any(k in t for k in ("impianti", "strutture", "strutturale", "antincendio", "adeguamento sismico", "prevenzione incendi")):
+            verifica.append("Ci sono prestazioni strutturali/impiantistiche/antincendio: servono professionisti con quelle competenze (ingegnere strutturista, impiantista, tecnico antincendio iscritto negli elenchi del Ministero dell'Interno).")
+    elif integrato:
+        pro.append("Appalto integrato (progettazione + lavori): puoi entrare come progettista indicato o associato dall'impresa di costruzioni.")
+        contro.append("Da sola non puoi presentare offerta: l'offerente dev'essere un'impresa con attestazione SOA.")
+    elif lavori:
+        contro.append("Appalto di soli lavori: serve un'impresa con attestazione SOA nelle categorie richieste. Una professionista non può partecipare come offerente.")
+        pro.append("Puoi proporti all'impresa che vince come direttrice tecnica o consulente, oppure seguire la stazione appaltante per i futuri incarichi di direzione lavori.")
+    else:
+        verifica.append("Natura del contratto non chiara dall'avviso: controlla il disciplinare.")
+
+    soa = sorted(set(m.replace(" ", "") for m in SOA.findall(testo_tot)))
+    if soa:
+        (contro if not servizi else verifica).append("Categorie SOA citate: " + ", ".join(soa) + ".")
+    ids = sorted(set(ID_OPERE.findall(testo_tot)))
+    if ids:
+        verifica.append("ID opere citati: " + ", ".join(ids) + ". Servono servizi già svolti in queste categorie (E.22 è il restauro di beni vincolati).")
+    if "bim" in t or "building information" in t:
+        verifica.append("Richiesto o premiato l'uso del BIM: tieni pronte certificazioni (es. UNI 11337) ed esempi di progetti BIM.")
+    if "vincolat" in t or "restauro" in t or "beni culturali" in t:
+        verifica.append("Intervento su beni tutelati: di norma il progettista dev'essere architetto (art. 52 R.D. 2537/1925), un punto a tuo favore.")
+    if "giovane professionista" in t:
+        verifica.append("Richiesto un giovane professionista nel raggruppamento.")
+    if d["criteri"]:
+        verifica.append("Criteri di aggiudicazione: " + "; ".join(d["criteri"]) + ".")
+    if d["garanzia"]:
+        verifica.append("Garanzia richiesta: " + d["garanzia"])
+    for r in d["requisiti"]:
+        verifica.append("Dall'avviso – " + r)
+    if d["fonte_requisiti"] and "avviso" not in d["fonte_requisiti"]:
+        verifica.append(f"I requisiti speciali sono {d['fonte_requisiti']}: leggi lì soglie di fatturato e servizi analoghi.")
+
+    esclusioni = list(d["esclusioni"])
+    esclusioni.append("Cause generali (artt. 94–98 D.Lgs. 36/2023): condanne, irregolarità fiscali/contributive (anche Inarcassa), conflitti di interesse, gravi illeciti professionali.")
+    if lavori:
+        esclusioni.append("Mancanza di attestazione SOA adeguata (per l'impresa offerente).")
+    esclusioni.append("Offerta non firmata digitalmente o non caricata sulla piattaforma telematica entro la scadenza.")
+    return {"pro": pro, "contro": contro, "verifica": verifica, "esclusioni": esclusioni}
 
 
 def temi(titolo):
@@ -147,6 +265,11 @@ def pulisci(s):
     return html.unescape(s or "").strip()
 
 
+def primo_cpv(n):
+    c = n.get("classification-cpv") or []
+    return c[0] if c else ""
+
+
 def main():
     gare = []
     for n in cerca():
@@ -157,7 +280,7 @@ def main():
         titolo = pulisci((n.get("notice-title") or {}).get("ita")
                          or next(iter((n.get("notice-title") or {}).values()), ""))
         ente = pulisci(((n.get("buyer-name") or {}).get("ita") or [""])[0])
-        dettagli = {"requisiti": [], "esclusioni": [], "documenti": [], "importo": None}
+        dettagli = estrai_xml(b"")
         xml_url = ((n.get("links") or {}).get("xml") or {}).get("MUL")
         if xml_url:
             try:
@@ -165,7 +288,7 @@ def main():
             except Exception as e:
                 print("xml non letto", num, e, file=sys.stderr)
             time.sleep(0.3)
-        gare.append({
+        g = {
             "id": num,
             "titolo": titolo,
             "ente": ente,
@@ -179,7 +302,15 @@ def main():
             "documenti": dettagli["documenti"],
             "link": f"https://ted.europa.eu/it/notice/-/detail/{num}",
             "pdf": ((n.get("links") or {}).get("pdf") or {}).get("ITA", ""),
-        })
+            "descrizione": " ".join(dettagli["descrizioni"])[:1500],
+            "note": " ".join(dettagli["note"])[:1000],
+            "piattaforma": dettagli["piattaforma"],
+        }
+        if dettagli["natura"] == "services" and g["tipo"] == "Lavori":
+            g["tipo"] = "Servizi di architettura e ingegneria" if any(
+                c.startswith("71") for c in [primo_cpv(n)]) else "Servizi"
+        g["analisi"] = analisi(g, dettagli)
+        gare.append(g)
     gare.sort(key=lambda g: (g["scadenza"] or "9999", g["id"]))
     Path("data").mkdir(exist_ok=True)
     Path("data/gare.json").write_text(
