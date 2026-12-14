@@ -43,6 +43,9 @@ jobs:
       - name: Controllo analisi Make
         continue-on-error: true
         run: python -c "import json,sys; sys.exit(0 if any(x.get('ai') for x in json.load(open('data/gare.json'))['gare']) else 1)"
+      - name: Controllo fornitori
+        continue-on-error: true
+        run: python -c "import json,sys; sys.exit(0 if json.load(open('data/gare.json')).get('fornitori') else 1)"
       - name: Genera la pagina
         run: python scripts/build.py
       - name: Cifra con password
