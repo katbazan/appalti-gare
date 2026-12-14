@@ -321,7 +321,7 @@ MAIL_STUDIO = {m.strip().lower() for m in os.environ.get("MAIL_STUDIO", "").spli
 
 
 def leggi_fornitori(valori):
-    """Righe del foglio -> elenco di fornitori, uniti per azienda (o email)."""
+    """Righe del foglio -> elenco di fornitori, uniti per email (o nome azienda)."""
     if isinstance(valori, dict):
         valori = valori.get("values") or []
     if not valori:
@@ -340,13 +340,15 @@ def leggi_fornitori(valori):
             email = ""
         if not f.get("azienda") and not email:
             continue
-        chiave = (f.get("azienda") or "").lower() or email
+        chiave = email or f["azienda"].lower()
         if chiave in uniti:
             g = uniti[chiave]
             for k, v in f.items():
                 if k == "tipo" and v.lower() not in g.get("tipo", "").lower():
                     g["tipo"] = (g.get("tipo", "") + ", " + v).strip(", ")
-                elif not g.get(k):
+                elif k == "data":
+                    g[k] = max(g.get(k, ""), v)
+                elif not g.get(k) or (k in ("azienda", "descrizione") and len(v) > len(g[k])):
                     g[k] = v
         else:
             uniti[chiave] = f
