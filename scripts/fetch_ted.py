@@ -274,14 +274,14 @@ def analisi_make():
     privato MAKE_WEBHOOK_URL. Una riga per gara: chiave TAB analisi(base64) TAB pdf(base64) TAB data."""
     url = os.environ.get("MAKE_WEBHOOK_URL", "").strip()
     if not url:
-        print("MAKE_WEBHOOK_URL assente: salto le analisi dei disciplinari", file=sys.stderr)
+        print("::warning::MAKE_WEBHOOK_URL assente: salto le analisi dei disciplinari", file=sys.stderr)
         return {}, []
     import base64
     try:
         with urllib.request.urlopen(urllib.request.Request(url), timeout=90) as r:
             righe = r.read().decode("utf-8").splitlines()
     except Exception as e:
-        print("Make non raggiungibile:", e, file=sys.stderr)
+        print("::warning::Make non raggiungibile:", e, file=sys.stderr)
         return {}, []
     dec = lambda x: base64.b64decode(x).decode("utf-8", "replace") if x else ""
     out, fornitori = {}, []
@@ -291,7 +291,7 @@ def analisi_make():
             try:
                 fornitori = leggi_fornitori(json.loads(dec(p[1])))
             except ValueError as e:
-                print("foglio fornitori non leggibile:", e, file=sys.stderr)
+                print("::warning::foglio fornitori non leggibile:", e, file=sys.stderr)
             continue
         if len(p) < 4 or not p[0]:
             continue
@@ -308,7 +308,7 @@ def analisi_make():
         a["disciplinare"] = dec(p[2])
         a["data"] = p[3][:10]
         out[p[0]] = a
-    print(f"{len(out)} analisi di disciplinari da Make, {len(fornitori)} fornitori", file=sys.stderr)
+    print(f"::notice::{len(out)} analisi di disciplinari da Make, {len(fornitori)} fornitori", file=sys.stderr)
     return out, fornitori
 
 
@@ -378,7 +378,7 @@ def cerca_anac(giorni):
             with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=60) as r:
                 dati = json.load(r)
         except Exception as e:
-            print("ANAC non raggiungibile:", e, file=sys.stderr)
+            print("::warning::ANAC non raggiungibile:", e, file=sys.stderr)
             break
         for av in dati.get("content", []):
             if not av.get("attivo", True) or av.get("oscurato"):
@@ -406,7 +406,7 @@ def cerca_anac(giorni):
         if dati.get("last", True) or pagina + 1 >= dati.get("totalPages", 0):
             break
         pagina += 1
-    print(f"ANAC: {len(out)} bandi pertinenti", file=sys.stderr)
+    print(f"::notice::ANAC: {len(out)} bandi pertinenti", file=sys.stderr)
     return out
 
 
