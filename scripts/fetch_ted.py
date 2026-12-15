@@ -372,8 +372,12 @@ def cerca_anac(giorni):
     da = (oggi - timedelta(days=giorni)).strftime("%d/%m/%Y")
     a = oggi.strftime("%d/%m/%Y")
     out, pagina = [], 0
+    ponte = os.environ.get("MAKE_WEBHOOK_URL", "").strip()
     while pagina < 60:
-        url = f"{ANAC}?dataPubblicazioneStart={da}&dataPubblicazioneEnd={a}&page={pagina}&size=100&codiceScheda=2,4"
+        if ponte:  # ANAC rifiuta i server di GitHub: la richiesta passa dallo scenario Make
+            url = f"{ponte}?anac=1&da={da}&a={a}&page={pagina}"
+        else:
+            url = f"{ANAC}?dataPubblicazioneStart={da}&dataPubblicazioneEnd={a}&page={pagina}&size=100&codiceScheda=2,4"
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=60) as r:
                 dati = json.load(r)
@@ -498,11 +502,31 @@ def main():
         if num in ai:
             g["ai"] = ai[num]
         gare.append(g)
-    for x in cerca_anac(GIORNI):
+    # stato tra un controllo e l'altro (cache di GitHub Actions, non nel repository)
+    stato_f = Path(".cache/stato.json")
+    stato = json.loads(stato_f.read_text()) if stato_f.exists() else {}
+    anac = {g["id"]: g for g in stato.get("anac", []) if not g.get("scadenza") or g["scadenza"] >= date.today().isoformat()}
+    finestra = 7 if anac else 30  # dopo il primo giro bastano gli ultimi giorni
+    for x in cerca_anac(finestra):
         try:
-            gare.append(gara_da_anac(x))
+            g = gara_da_anac(x)
+            anac[g["id"]] = g
         except Exception as e:
             print("avviso ANAC scartato:", e, file=sys.stderr)
+    gare.extend(anac.values())
+    # nuovi appalti: comparsi in questo controllo (al primo giro: pubblicati negli ultimi 3 giorni)
+    oggi = date.today().isoformat()
+    visti = stato.get("visti", {})
+    recente = (date.today() - timedelta(days=3)).isoformat()
+    for g in gare:
+        if g["id"] not in visti:
+            visti[g["id"]] = oggi if stato else ((g.get("pubblicazione") or "") >= recente and oggi or "prima")
+        g["nuovo"] = visti[g["id"]] == oggi
+    ids = {g["id"] for g in gare}
+    stato = {"anac": list(anac.values()), "visti": {k: v for k, v in visti.items() if k in ids}}
+    stato_f.parent.mkdir(exist_ok=True)
+    stato_f.write_text(json.dumps(stato, ensure_ascii=False), encoding="utf-8")
+    print(f"::notice::nuovi appalti in questo controllo: {sum(g['nuovo'] for g in gare)}", file=sys.stderr)
     gare.sort(key=lambda g: (g["scadenza"] or "9999", g["id"]))
     Path("data").mkdir(exist_ok=True)
     Path("data/gare.json").write_text(

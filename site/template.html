@@ -110,6 +110,9 @@
   .contatti li span{font:500 10px/1.9 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
   .contatti a{word-break:break-all}
   .fgrid .desc{flex:1}
+  /* nuovi appalti: timbro rosso */
+  .card.nuovo{border-color:var(--stamp);box-shadow:inset 4px 0 0 var(--stamp)}
+  .badge.new{color:#fff;background:var(--stamp);border-color:var(--stamp)}
   footer{max-width:1080px;margin:0 auto;padding:0 20px 30px;font:11px var(--mono);color:var(--ink-soft);letter-spacing:.08em;text-transform:uppercase}
 </style>
 </head>
@@ -132,7 +135,7 @@
   <div class="toolbar">
     <input id="q" placeholder="Cerca per titolo o ente…">
     <select id="tema"><option value="">Tutti i temi</option></select>
-    <select id="stato"><option value="">Tutte le gare</option><option value="aperte">Con scadenza futura</option><option value="seguite">Che sto seguendo</option></select>
+    <select id="stato"><option value="">Tutte le gare</option><option value="aperte">Con scadenza futura</option><option value="seguite">Che sto seguendo</option><option value="nuovi">Solo i nuovi</option></select>
   </div>
   <div id="lista"></div>
 </section>
@@ -172,7 +175,8 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   $("#c-num").previousElementSibling.textContent = b.dataset.t === "gare" ? "Bandi" : "Fornitori";
   b.dataset.t === "gare" ? render() : renderF();
 });
-$("#agg").innerHTML = "Ultimo aggiornamento: <b>" + dmy(DATA.aggiornato) + "</b> · " + DATA.gare.length + " bandi. L'analisi è automatica: combina i dati dell'avviso (TED o ANAC) con le regole del Codice appalti per un'architetta libera professionista. Le soglie precise (fatturato, servizi analoghi) sono nel disciplinare.";
+const NUOVI = DATA.gare.filter(g => g.nuovo && (!g.scadenza || giorni(g.scadenza) >= MIN_GG)).length;
+$("#agg").innerHTML = "Controllo di <b>" + dmy(DATA.aggiornato) + "</b> (lunedì, mercoledì e venerdì) · " + DATA.gare.length + " bandi, di cui <b>" + NUOVI + (NUOVI === 1 ? " nuovo" : " nuovi") + "</b> dall'ultimo controllo, in rosso e in cima a ogni gruppo. L'analisi è automatica: combina i dati dell'avviso (TED o ANAC) con le regole del Codice appalti per un'architetta libera professionista. Le soglie precise (fatturato, servizi analoghi) sono nel disciplinare.";
 $("#c-data").textContent = dmy(DATA.aggiornato);
 [...new Set(DATA.gare.flatMap(g => g.temi))].sort().forEach(t => $("#tema").insertAdjacentHTML("beforeend", `<option>${esc(t)}</option>`));
 
@@ -200,8 +204,8 @@ function card(g) {
     </div>` : "";
   const docs = g.documenti.map((u,i) => `<a href="${esc(u)}" target="_blank" rel="noopener">Documenti di gara${g.documenti.length>1?" "+(i+1):""}</a>`).join("");
   const s = saved[g.id] || {};
-  return `<div class="card" data-id="${esc(g.id)}">
-    <div class="tags">${g.temi.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}${badge}<span class="tag">${esc(g.fonte||"TED")}</span>${AI?'<span class="tag">disciplinare analizzato</span>':""}</div>
+  return `<div class="card${g.nuovo?" nuovo":""}" data-id="${esc(g.id)}">
+    <div class="tags">${g.nuovo?'<span class="badge new">nuovo</span>':""}${g.temi.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}${badge}<span class="tag">${esc(g.fonte||"TED")}</span>${AI?'<span class="tag">disciplinare analizzato</span>':""}</div>
     <h4>${esc(g.titolo)}</h4>
     <div class="meta"><span>Ente<b>${esc(g.ente)}</b></span><span>Scadenza<b>${dmy(g.scadenza)}</b></span><span>Importo<b>${eur(g.importo)}</b></span></div>
     ${gg!=null && gg>=0 ? `<div class="quota"><span>oggi</span><i><b style="width:${Math.min(100,Math.round(gg/60*100))}%"></b></i><span>${gg} gg → ${dmy(g.scadenza)}</span></div>` : ""}
@@ -220,12 +224,12 @@ function card(g) {
 function render() {
   const q = $("#q").value.toLowerCase(), tema = $("#tema").value, st = $("#stato").value;
   const f = DATA.gare.filter(g => (g.scadenza == null || g.scadenza === "" || giorni(g.scadenza) >= MIN_GG) && (!q || (g.titolo+" "+g.ente).toLowerCase().includes(q)) && (!tema || g.temi.includes(tema))
-    && (st !== "aperte" || (giorni(g.scadenza) ?? 1) >= 0) && (st !== "seguite" || (saved[g.id]||{}).stato && saved[g.id].stato !== "Da valutare"));
+    && (st !== "aperte" || (giorni(g.scadenza) ?? 1) >= 0) && (st !== "nuovi" || g.nuovo) && (st !== "seguite" || (saved[g.id]||{}).stato && saved[g.id].stato !== "Da valutare"));
   $("#c-num").textContent = f.length;
   if (!f.length) { $("#lista").innerHTML = '<div class="empty">Nessuna gara con questi filtri.</div>'; return; }
   const tipi = [...TIPI, ...new Set(f.map(g=>g.tipo).filter(t=>!TIPI.includes(t)))];
   $("#lista").innerHTML = tipi.map(t => { const gs = f.filter(g=>g.tipo===t); return gs.length ?
-    `<div class="group-head"><h3>${esc(t)}</h3><span class="count">${gs.length}</span></div>${gs.map(card).join("")}` : ""; }).join("");
+    `<div class="group-head"><h3>${esc(t)}</h3><span class="count">${gs.length}</span></div>${gs.sort((a,b)=>(b.nuovo?1:0)-(a.nuovo?1:0)).map(card).join("")}` : ""; }).join("");
 }
 ["#q","#tema","#stato"].forEach(s => $(s).addEventListener("input", render));
 $("#lista").addEventListener("change", e => { const c = e.target.closest(".card"); if (c && e.target.dataset.k) {
